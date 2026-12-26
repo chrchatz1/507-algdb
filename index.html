@@ -1,0 +1,458 @@
+<!doctype html>
+<html lang="el">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="theme-color" content="#f8fafc">
+	<meta name="description" content="Το προσωπικό portfolio του TechNova, μαθητή με αγάπη για την τεχνολογία και τον προγραμματισμό.">
+	<title>Καλώς ήρθατε στη σελίδα μου | TechNova</title>
+	<style>
+		:root {
+			color-scheme: light;
+			--page: #f8fafc;
+			--surface: #ffffff;
+			--surface-soft: #edf3fa;
+			--text: #1e293b;
+			--muted: #5b687b;
+			--line: #dce4ee;
+			--blue: #2563eb;
+			--blue-hover: #1d4ed8;
+			--mint: #b8f1dc;
+			--shadow: 0 20px 55px rgba(27, 49, 78, .1);
+		}
+
+		[data-theme="dark"] {
+			color-scheme: dark;
+			--page: #101923;
+			--surface: #182433;
+			--surface-soft: #202f40;
+			--text: #e5edf7;
+			--muted: #a7b5c8;
+			--line: #304154;
+			--blue: #5b8fff;
+			--blue-hover: #7ba4ff;
+			--mint: #9ce8c7;
+			--shadow: 0 20px 55px rgba(0, 0, 0, .24);
+		}
+
+		* { box-sizing: border-box; }
+
+		html { scroll-behavior: smooth; }
+
+		body {
+			margin: 0;
+			background: var(--page);
+			color: var(--text);
+			font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+			line-height: 1.65;
+			transition: background-color .25s ease, color .25s ease;
+		}
+
+		a { color: inherit; }
+
+		a:focus-visible, button:focus-visible {
+			outline: 3px solid var(--mint);
+			outline-offset: 4px;
+		}
+
+		.wrap { width: min(1100px, calc(100% - 40px)); margin-inline: auto; }
+
+		.site-header {
+			position: sticky;
+			z-index: 5;
+			top: 0;
+			border-bottom: 1px solid var(--line);
+			background: color-mix(in srgb, var(--page) 90%, transparent);
+			backdrop-filter: blur(14px);
+		}
+
+		.nav-row {
+			min-height: 76px;
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 24px;
+		}
+
+		.brand {
+			display: inline-flex;
+			align-items: center;
+			gap: 10px;
+			color: var(--text);
+			font-size: 1.12rem;
+			font-weight: 800;
+			text-decoration: none;
+			letter-spacing: .02em;
+		}
+
+		.brand-mark {
+			display: grid;
+			width: 34px;
+			height: 34px;
+			place-items: center;
+			border-radius: 10px;
+			background: var(--blue);
+			color: #fff;
+			font-family: monospace;
+			font-size: .9rem;
+		}
+
+		.nav-links { display: flex; align-items: center; gap: 26px; }
+		.nav-links a { color: var(--muted); font-size: .92rem; text-decoration: none; }
+		.nav-links a:hover { color: var(--blue); }
+
+		.theme-toggle {
+			display: inline-flex;
+			min-height: 40px;
+			align-items: center;
+			gap: 8px;
+			padding: 0 13px;
+			border: 1px solid var(--line);
+			border-radius: 6px;
+			background: var(--surface);
+			color: var(--text);
+			font: inherit;
+			font-size: .88rem;
+			cursor: pointer;
+		}
+
+		.hero {
+			position: relative;
+			display: grid;
+			min-height: 590px;
+			grid-template-columns: 1.05fr .95fr;
+			align-items: center;
+			gap: 56px;
+			padding-block: 72px 88px;
+			overflow: hidden;
+		}
+
+		.hero::before {
+			position: absolute;
+			z-index: -1;
+			top: 28px;
+			left: -95px;
+			width: 390px;
+			height: 390px;
+			border: 1px solid color-mix(in srgb, var(--blue) 14%, transparent);
+			border-radius: 50%;
+			content: "";
+			box-shadow: 0 0 0 42px color-mix(in srgb, var(--blue) 3%, transparent), 0 0 0 84px color-mix(in srgb, var(--blue) 2%, transparent);
+		}
+
+		.eyebrow {
+			display: inline-flex;
+			align-items: center;
+			gap: 9px;
+			margin: 0 0 18px;
+			color: var(--blue);
+			font-size: .78rem;
+			font-weight: 800;
+			letter-spacing: .14em;
+			text-transform: uppercase;
+		}
+
+		.eyebrow::before { width: 22px; height: 2px; background: currentColor; content: ""; }
+
+		h1, h2, h3, p { margin-top: 0; }
+
+		h1 {
+			max-width: 620px;
+			margin-bottom: 20px;
+			font-family: Georgia, "Times New Roman", serif;
+			font-size: clamp(2.7rem, 5.7vw, 4.6rem);
+			font-weight: 700;
+			line-height: 1.06;
+			letter-spacing: 0;
+		}
+
+		h1 span { color: var(--blue); }
+
+		.hero-copy {
+			max-width: 490px;
+			margin-bottom: 30px;
+			color: var(--muted);
+			font-size: 1.08rem;
+		}
+
+		.button {
+			display: inline-flex;
+			min-height: 48px;
+			align-items: center;
+			justify-content: center;
+			gap: 10px;
+			padding: 0 19px;
+			border: 1px solid var(--blue);
+			border-radius: 6px;
+			background: var(--blue);
+			color: #fff;
+			font-weight: 700;
+			text-decoration: none;
+			transition: transform .18s ease, background-color .18s ease;
+		}
+
+		.button:hover { transform: translateY(-2px); background: var(--blue-hover); }
+		.button.secondary { border-color: var(--line); background: var(--surface); color: var(--text); }
+		.hero-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+
+		.code-window {
+			position: relative;
+			width: min(100%, 470px);
+			justify-self: end;
+			overflow: hidden;
+			border: 1px solid var(--line);
+			border-radius: 10px;
+			background: var(--surface);
+			box-shadow: var(--shadow);
+			transform: rotate(1deg);
+			animation: settle .7s ease-out both;
+		}
+
+		.window-bar {
+			display: flex;
+			height: 48px;
+			align-items: center;
+			gap: 7px;
+			padding-inline: 17px;
+			border-bottom: 1px solid var(--line);
+			background: var(--surface-soft);
+		}
+
+		.window-dot { width: 9px; height: 9px; border-radius: 50%; background: #ef7d75; }
+		.window-dot:nth-child(2) { background: #edc05e; }
+		.window-dot:nth-child(3) { background: #62c693; }
+		.window-title { margin-left: auto; color: var(--muted); font: .72rem monospace; }
+
+		.code-body { padding: 25px 24px 28px; font: .88rem/2 monospace; }
+		.code-line { display: flex; gap: 18px; white-space: pre; }
+		.line-no { width: 15px; color: var(--muted); opacity: .6; text-align: right; user-select: none; }
+		.code-blue { color: var(--blue); }
+		.code-green { color: #16845f; }
+		[data-theme="dark"] .code-green { color: #75d9ad; }
+		.code-soft { color: var(--muted); }
+
+		.section { padding-block: 88px; }
+		.section-heading { max-width: 620px; margin-bottom: 36px; }
+		.section-heading h2, .about-copy h2, .footer-copy h2 {
+			margin-bottom: 12px;
+			font-family: Georgia, "Times New Roman", serif;
+			font-size: clamp(2rem, 4vw, 2.8rem);
+			line-height: 1.15;
+		}
+		.section-heading p, .about-copy p { margin-bottom: 0; color: var(--muted); }
+
+		.about-section {
+			border-block: 1px solid var(--line);
+			background: var(--surface-soft);
+		}
+
+		.about-grid { display: grid; grid-template-columns: .7fr 1.3fr; gap: 72px; align-items: center; }
+		.about-stamp {
+			display: grid;
+			width: min(100%, 250px);
+			aspect-ratio: 1;
+			place-items: center;
+			justify-self: center;
+			border: 1px solid color-mix(in srgb, var(--blue) 35%, var(--line));
+			border-radius: 50%;
+			background: var(--page);
+			color: var(--blue);
+			font: 700 3.5rem Georgia, serif;
+			box-shadow: 18px 18px 0 color-mix(in srgb, var(--mint) 65%, transparent);
+		}
+
+		.about-copy .eyebrow { margin-bottom: 12px; }
+		.about-copy p + p { margin-top: 14px; }
+		.skill-list { display: flex; flex-wrap: wrap; gap: 9px; margin: 23px 0 0; padding: 0; list-style: none; }
+		.skill-list li { padding: 5px 10px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); color: var(--muted); font-size: .82rem; }
+
+		.projects { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+		.project-card {
+			display: flex;
+			min-height: 280px;
+			flex-direction: column;
+			padding: 25px;
+			border: 1px solid var(--line);
+			border-radius: 8px;
+			background: var(--surface);
+			transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease;
+		}
+		.project-card:hover { transform: translateY(-5px); border-color: color-mix(in srgb, var(--blue) 45%, var(--line)); box-shadow: var(--shadow); }
+		.project-number { margin-bottom: 25px; color: var(--blue); font: 700 .8rem monospace; }
+		.project-card h3 { margin-bottom: 9px; font-size: 1.15rem; }
+		.project-card p { margin-bottom: 22px; color: var(--muted); font-size: .93rem; }
+		.project-tag { margin-top: auto; color: var(--muted); font: .78rem monospace; }
+
+		.site-footer { border-top: 1px solid var(--line); background: var(--surface-soft); }
+		.footer-row { display: flex; min-height: 230px; align-items: center; justify-content: space-between; gap: 32px; padding-block: 46px; }
+		.footer-copy h2 { margin-bottom: 8px; font-size: 2rem; }
+		.footer-copy p { margin: 0; color: var(--muted); }
+		.welcome-message { min-height: 1.5em; margin: 10px 0 0; color: var(--blue); font-size: .9rem; }
+		.copyright { padding-block: 17px; border-top: 1px solid var(--line); color: var(--muted); font-size: .8rem; text-align: center; }
+
+		@keyframes settle {
+			from { opacity: 0; transform: translateY(14px) rotate(1deg); }
+			to { opacity: 1; transform: translateY(0) rotate(1deg); }
+		}
+
+		@media (max-width: 760px) {
+			.nav-row { min-height: 68px; gap: 12px; }
+			.nav-links { gap: 14px; }
+			.nav-links a { font-size: .82rem; }
+			.theme-toggle { width: 40px; justify-content: center; padding: 0; }
+			.theme-toggle .toggle-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
+			.hero { min-height: auto; grid-template-columns: 1fr; gap: 44px; padding-block: 72px; }
+			.code-window { justify-self: start; }
+			.about-grid { grid-template-columns: 1fr; gap: 40px; }
+			.about-stamp { width: 175px; font-size: 2.7rem; }
+			.projects { grid-template-columns: 1fr; }
+			.project-card { min-height: 230px; }
+			.section { padding-block: 68px; }
+		}
+
+		@media (max-width: 480px) {
+			.wrap { width: min(100% - 30px, 1100px); }
+			.nav-links { gap: 10px; }
+			.nav-links a { font-size: .75rem; }
+			.brand { gap: 7px; font-size: .98rem; }
+			.brand-mark { width: 30px; height: 30px; }
+			.hero { padding-block: 56px; }
+			h1 { font-size: 2.7rem; }
+			.hero-copy { font-size: 1rem; }
+			.code-body { padding-inline: 14px; font-size: .75rem; }
+			.code-line { gap: 11px; }
+			.footer-row { align-items: flex-start; flex-direction: column; }
+		}
+
+		@media (prefers-reduced-motion: reduce) {
+			*, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
+		}
+	</style>
+</head>
+<body>
+	<header class="site-header">
+		<nav class="wrap nav-row" aria-label="Κύρια πλοήγηση">
+			<a class="brand" href="#home" aria-label="TechNova, αρχική σελίδα"><span class="brand-mark">&lt;/&gt;</span>TechNova</a>
+			<div class="nav-links">
+				<a href="#about">Σχετικά</a>
+				<a href="#projects">Έργα</a>
+				<button class="theme-toggle" id="theme-toggle" type="button" aria-label="Ενεργοποίηση σκοτεινής λειτουργίας" aria-pressed="false">
+					<span id="theme-icon" aria-hidden="true">☾</span><span class="toggle-label" id="theme-label">Σκοτεινή λειτουργία</span>
+				</button>
+			</div>
+		</nav>
+	</header>
+
+	<main>
+		<section class="wrap hero" id="home" aria-labelledby="hero-title">
+			<div>
+				<p class="eyebrow">Μαθητής · Δημιουργός · TechNova</p>
+				<h1 id="hero-title">Καλώς ήρθατε <span>στη σελίδα μου</span></h1>
+				<p class="hero-copy">Εξερευνώ τον κόσμο της τεχνολογίας και μετατρέπω ιδέες σε μικρά, χρήσιμα projects. Αυτό είναι το σημείο όπου μοιράζομαι όσα μαθαίνω.</p>
+				<div class="hero-actions">
+					<a class="button" href="#projects">Δες τα έργα μου <span aria-hidden="true">&#8594;</span></a>
+					<a class="button secondary" href="#about">Γνώρισε με</a>
+				</div>
+			</div>
+			<div class="code-window" aria-label="Παράδειγμα κώδικα JavaScript">
+				<div class="window-bar"><span class="window-dot"></span><span class="window-dot"></span><span class="window-dot"></span><span class="window-title">hello-world.js</span></div>
+				<div class="code-body" aria-hidden="true">
+					<div class="code-line"><span class="line-no">01</span><span><span class="code-soft">// Κάθε ιδέα ξεκινά κάπου</span></span></div>
+					<div class="code-line"><span class="line-no">02</span><span><span class="code-blue">const</span> όνομα = <span class="code-green">"TechNova"</span>;</span></div>
+					<div class="code-line"><span class="line-no">03</span><span></span></div>
+					<div class="code-line"><span class="line-no">04</span><span><span class="code-blue">function</span> <span class="code-green">δημιούργησε</span>(ιδέα) {</span></div>
+					<div class="code-line"><span class="line-no">05</span><span>  <span class="code-blue">return</span> ιδέα + <span class="code-green">"λίγη περιέργεια"</span>;</span></div>
+					<div class="code-line"><span class="line-no">06</span><span>}</span></div>
+					<div class="code-line"><span class="line-no">07</span><span></span></div>
+					<div class="code-line"><span class="line-no">08</span><span><span class="code-soft">// συνέχεια σύντομα...</span></span></div>
+				</div>
+			</div>
+		</section>
+
+		<section class="about-section" id="about" aria-labelledby="about-title">
+			<div class="wrap section about-grid">
+				<div class="about-stamp" aria-hidden="true">TN.</div>
+				<div class="about-copy">
+					<p class="eyebrow">Λίγα λόγια για μένα</p>
+					<h2 id="about-title">Μαθαίνω φτιάχνοντας.</h2>
+					<p>Είμαι μαθητής με μεγάλη περιέργεια για το πώς λειτουργεί ο ψηφιακός κόσμος. Μου αρέσει να δοκιμάζω νέες ιδέες, να λύνω προβλήματα και να δίνω ζωή στις σκέψεις μου μέσα από τον κώδικα.</p>
+					<p>Αυτή η σελίδα είναι το προσωπικό μου τετράδιο δημιουργίας: εδώ συγκεντρώνω έργα, πειραματισμούς και τα επόμενα βήματά μου.</p>
+					<ul class="skill-list" aria-label="Θέματα που με ενδιαφέρουν">
+						<li>Προγραμματισμός</li><li>Web design</li><li>Ρομποτική</li><li>Νέες ιδέες</li>
+					</ul>
+				</div>
+			</div>
+		</section>
+
+		<section class="wrap section" id="projects" aria-labelledby="projects-title">
+			<div class="section-heading">
+				<p class="eyebrow">Από την ιδέα στην πράξη</p>
+				<h2 id="projects-title">Τα έργα μου</h2>
+				<p>Μικρά projects που με βοηθούν να μαθαίνω κάτι καινούριο κάθε φορά.</p>
+			</div>
+			<div class="projects">
+				<article class="project-card">
+					<span class="project-number">ΕΡΓΟ 01 / WEB</span>
+					<h3>Η πρώτη μου ιστοσελίδα</h3>
+					<p>Μια απλή, προσωπική σελίδα για να πειραματιστώ με τη δομή και το στυλ του web.</p>
+					<span class="project-tag">HTML · CSS</span>
+				</article>
+				<article class="project-card">
+					<span class="project-number">ΕΡΓΟ 02 / CODE</span>
+					<h3>Μικρό quiz γνώσεων</h3>
+					<p>Ένα διαδραστικό κουίζ που κάνει την εξάσκηση πιο παιχνιδιάρικη και μετρά το σκορ.</p>
+					<span class="project-tag">JavaScript · Λογική</span>
+				</article>
+				<article class="project-card">
+					<span class="project-number">ΕΡΓΟ 03 / MAKER</span>
+					<h3>Έξυπνο φωτάκι</h3>
+					<p>Ένα πρώτο πείραμα με αισθητήρα και LED, που αντιδρά όταν αλλάζει το φως στο δωμάτιο.</p>
+					<span class="project-tag">Ρομποτική · Κυκλώματα</span>
+				</article>
+			</div>
+		</section>
+	</main>
+
+	<footer class="site-footer">
+		<div class="wrap footer-row">
+			<div class="footer-copy">
+				<p class="eyebrow">Η επόμενη ιδέα ξεκινά εδώ</p>
+				<h2>Τα λέμε στο επόμενο project!</h2>
+				<p>Ευχαριστώ που πέρασες από τη σελίδα μου.</p>
+				<p class="welcome-message" id="welcome-message" aria-live="polite"></p>
+			</div>
+			<button class="button" id="welcome-button" type="button">Πες ένα γεια <span aria-hidden="true">&#8594;</span></button>
+		</div>
+		<div class="copyright">© <span id="year"></span> TechNova · Φτιαγμένο με περιέργεια και κώδικα</div>
+	</footer>
+
+	<script>
+		const themeToggle = document.querySelector("#theme-toggle");
+		const themeIcon = document.querySelector("#theme-icon");
+		const themeLabel = document.querySelector("#theme-label");
+		const savedTheme = localStorage.getItem("technova-theme");
+
+		function setTheme(theme) {
+			const isDark = theme === "dark";
+			document.documentElement.dataset.theme = isDark ? "dark" : "light";
+			themeToggle.setAttribute("aria-pressed", String(isDark));
+			themeToggle.setAttribute("aria-label", isDark ? "Ενεργοποίηση φωτεινής λειτουργίας" : "Ενεργοποίηση σκοτεινής λειτουργίας");
+			themeIcon.textContent = isDark ? "☀" : "☾";
+			themeLabel.textContent = isDark ? "Φωτεινή λειτουργία" : "Σκοτεινή λειτουργία";
+			document.querySelector('meta[name="theme-color"]').content = isDark ? "#101923" : "#f8fafc";
+		}
+
+		setTheme(savedTheme === "dark" ? "dark" : "light");
+		themeToggle.addEventListener("click", () => {
+			const nextTheme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+			localStorage.setItem("technova-theme", nextTheme);
+			setTheme(nextTheme);
+		});
+
+		document.querySelector("#welcome-button").addEventListener("click", () => {
+			document.querySelector("#welcome-message").textContent = "Γεια σου! Χαίρομαι που είσαι εδώ. Να έχεις μια όμορφη μέρα!";
+		});
+		document.querySelector("#year").textContent = new Date().getFullYear();
+	</script>
+</body>
+</html>
