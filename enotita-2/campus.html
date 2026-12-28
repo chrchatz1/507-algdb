@@ -61,6 +61,29 @@
 			cursor: pointer;
 		}
 		.coffee-message { flex: 1 1 260px; min-height: 1.4em; }
+		.canteen-controls {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
+			gap: 12px;
+			margin-bottom: 14px;
+			padding: 16px;
+			border: 1px solid #d9e1ec;
+			border-radius: 12px;
+			background: #fff;
+		}
+		.canteen-controls h2 { flex-basis: 100%; margin: 0; }
+		.canteen-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+		.canteen-buttons button {
+			padding: 9px 12px;
+			border: 1px solid #9aabbe;
+			border-radius: 7px;
+			background: #fff;
+			color: inherit;
+			font: inherit;
+			font-weight: 700;
+			cursor: pointer;
+		}
 		select {
 			min-width: 105px;
 			padding: 8px 30px 8px 10px;
@@ -131,11 +154,37 @@
 			<output id="coffee-message" class="coffee-message" aria-live="polite"></output>
 		</section>
 
+		<section class="canteen-controls" aria-labelledby="canteen-heading">
+			<h2 id="canteen-heading">Πού ανοίγω κυλικείο;</h2>
+			<div class="canteen-buttons">
+				<button type="button" id="canteen-button">Πού ανοίγω κυλικείο;</button>
+				<button type="button" id="second-canteen-button">Κράτα το Μ, βρες δεύτερο</button>
+			</div>
+		</section>
+
 		<div class="map-frame">
 			<div id="map" role="img" aria-label="Χάρτης δρόμων, κτηρίων και επιλεγμένης διαδρομής"></div>
 		</div>
 
 		<div class="tables">
+			<section aria-labelledby="canteen-table-heading" style="grid-column:1/-1;">
+				<h2 id="canteen-table-heading">Θέσεις για το κυλικείο</h2>
+				<div class="table-wrap">
+					<table>
+						<thead><tr><th>Θέση</th><th>Μέσος όρος</th><th>Χειρότερη απόσταση</th><th>Από ποιον κόμβο</th></tr></thead>
+						<tbody id="canteen-table"></tbody>
+					</table>
+				</div>
+			</section>
+			<section aria-labelledby="second-canteen-table-heading" style="grid-column:1/-1;">
+				<h2 id="second-canteen-table-heading">Δεύτερο κυλικείο</h2>
+				<div class="table-wrap">
+					<table>
+						<thead><tr><th>Υποψήφιο δεύτερο κυλικείο</th><th>Μέσος όρος</th><th>Χειρότερη</th><th>Από ποιον κόμβο</th></tr></thead>
+						<tbody id="second-canteen-table"></tbody>
+					</table>
+				</div>
+			</section>
 			<section aria-labelledby="tours-heading" style="grid-column:1/-1;">
 				<h2 id="tours-heading">Γύροι</h2>
 				<div class="table-wrap">
@@ -433,6 +482,12 @@
 		});
 		let coffeeOriginNode = null;
 		let coffeeStopNodes = new Set();
+		let canteenMode = null;
+		let canteenGreenNode = null;
+		let canteenPurpleNode = null;
+		let canteenCurrentNode = null;
+		let canteenSecondNode = null;
+		let canteenServedBySecond = new Set();
 		const nodeLayer = new ol.layer.Vector({
 			source: new ol.source.Vector({
 				features: graphNodes.map((node) => new ol.Feature({
@@ -444,11 +499,46 @@
 				const node = feature.get("node");
 				const isOrigin = coffeeOriginNode === node;
 				const isStop = coffeeStopNodes.has(node);
+				let fillColor = isOrigin ? "#f59e0b" : isStop ? "#60a5fa" : "#fff";
+				let strokeColor = isOrigin ? "#92400e" : isStop ? "#1d4ed8" : "#263449";
+				let radius = isOrigin ? 15 : 12;
+				let lineWidth = isOrigin || isStop ? 3 : 2;
+
+				if (canteenMode === "single") {
+					if (node === canteenCurrentNode) {
+						fillColor = "#f97316";
+						strokeColor = "#9a3412";
+						radius = 15;
+						lineWidth = 3;
+					} else if (node === canteenGreenNode) {
+						fillColor = "#22c55e";
+						strokeColor = "#166534";
+						radius = 15;
+						lineWidth = 3;
+					} else if (node === canteenPurpleNode) {
+						fillColor = "#a855f7";
+						strokeColor = "#6b21a8";
+						radius = 15;
+						lineWidth = 3;
+					}
+				} else if (canteenMode === "second") {
+					if (node === canteenCurrentNode) {
+						fillColor = "#f97316";
+						strokeColor = "#9a3412";
+						radius = 15;
+						lineWidth = 3;
+					} else if (canteenServedBySecond.has(node) || node === canteenSecondNode) {
+						fillColor = "#14b8a6";
+						strokeColor = "#115e59";
+						radius = 15;
+						lineWidth = 3;
+					}
+				}
 				return new ol.style.Style({
 					image: new ol.style.Circle({
-						radius: isOrigin ? 15 : 12,
-						fill: new ol.style.Fill({ color: isOrigin ? "#f59e0b" : isStop ? "#60a5fa" : "#fff" }),
-						stroke: new ol.style.Stroke({ color: isOrigin ? "#92400e" : isStop ? "#1d4ed8" : "#263449", width: isOrigin || isStop ? 3 : 2 })
+						radius,
+						fill: new ol.style.Fill({ color: fillColor }),
+						stroke: new ol.style.Stroke({ color: strokeColor, width: lineWidth })
 					}),
 					text: new ol.style.Text({
 						text: node.letter,
@@ -635,6 +725,127 @@
 				? "Επιλέχθηκε 1 στάση · 1 δυνατή σειρά"
 				: `Επιλέχθηκαν ${stops.length} στάσεις · ${permutations.toLocaleString("el-GR")} δυνατές σειρές`;
 		}
+
+		function buildCanteenDistanceTable() {
+			const table = new Map();
+			for (const fromNode of graphNodes) {
+				table.set(fromNode, runDijkstraAll(fromNode).distances);
+			}
+			return table;
+		}
+
+		function formatCanteenTableRow(tableBody, position, average, worst, worstNode) {
+			const row = document.createElement("tr");
+			addCell(row, position.letter);
+			addCell(row, formatLength(average));
+			addCell(row, formatLength(worst));
+			addCell(row, worstNode ? worstNode.letter : "—");
+			tableBody.append(row);
+		}
+
+		document.querySelector("#canteen-button").addEventListener("click", () => {
+			const distanceTableByNode = buildCanteenDistanceTable();
+			const candidateRows = [];
+
+			for (const candidateNode of graphNodes) {
+				let total = 0;
+				let worst = -Infinity;
+				let worstNode = null;
+				for (const fromNode of graphNodes) {
+					if (fromNode === candidateNode) continue;
+					const value = distanceTableByNode.get(fromNode).get(candidateNode);
+					total += value;
+					if (value > worst) {
+						worst = value;
+						worstNode = fromNode;
+					}
+				}
+				candidateRows.push({
+					node: candidateNode,
+					average: total / 11,
+					worst,
+					worstNode
+				});
+			}
+
+			candidateRows.sort((first, second) =>
+				first.average - second.average ||
+				first.worst - second.worst ||
+				first.node.letter.localeCompare(second.node.letter, "el")
+			);
+
+			const tableBody = document.querySelector("#canteen-table");
+			tableBody.innerHTML = "";
+			for (const rowData of candidateRows) {
+				formatCanteenTableRow(tableBody, rowData.node, rowData.average, rowData.worst, rowData.worstNode);
+			}
+
+			const greenNode = candidateRows.reduce((best, row) => row.average < best.average ? row : best, candidateRows[0]).node;
+			const purpleNode = candidateRows.reduce((best, row) => row.worst < best.worst ? row : best, candidateRows[0]).node;
+			canteenMode = "single";
+			canteenGreenNode = greenNode;
+			canteenPurpleNode = purpleNode;
+			canteenCurrentNode = graphNodes.find((node) => node.letter === "Μ") || null;
+			canteenSecondNode = null;
+			canteenServedBySecond.clear();
+			nodeLayer.changed();
+		});
+
+		document.querySelector("#second-canteen-button").addEventListener("click", () => {
+			const distanceTableByNode = buildCanteenDistanceTable();
+			const firstNode = graphNodes.find((node) => node.letter === "Μ");
+			if (!firstNode) return;
+
+			const candidateRows = [];
+			for (const secondNode of graphNodes) {
+				if (secondNode === firstNode) continue;
+				let total = 0;
+				let worst = -Infinity;
+				let worstNode = null;
+				for (const fromNode of graphNodes) {
+					const toFirst = distanceTableByNode.get(fromNode).get(firstNode);
+					const toSecond = distanceTableByNode.get(fromNode).get(secondNode);
+					const value = Math.min(toFirst, toSecond);
+					total += value;
+					if (value > worst) {
+						worst = value;
+						worstNode = fromNode;
+					}
+				}
+				candidateRows.push({
+					node: secondNode,
+					average: total / 11,
+					worst,
+					worstNode
+				});
+			}
+
+			candidateRows.sort((first, second) =>
+				first.average - second.average ||
+				first.worst - second.worst ||
+				first.node.letter.localeCompare(second.node.letter, "el")
+			);
+
+			const tableBody = document.querySelector("#second-canteen-table");
+			tableBody.innerHTML = "";
+			for (const rowData of candidateRows) {
+				formatCanteenTableRow(tableBody, rowData.node, rowData.average, rowData.worst, rowData.worstNode);
+			}
+
+			const secondNode = candidateRows[0].node;
+			canteenMode = "second";
+			canteenCurrentNode = firstNode;
+			canteenSecondNode = secondNode;
+			canteenServedBySecond = new Set();
+			for (const node of graphNodes) {
+				const toFirst = distanceTableByNode.get(node).get(firstNode);
+				const toSecond = distanceTableByNode.get(node).get(secondNode);
+				if (toSecond < toFirst) canteenServedBySecond.add(node);
+			}
+			canteenGreenNode = null;
+			canteenPurpleNode = null;
+			nodeLayer.changed();
+		});
 
 		function tourLength(order) {
 			const origin = graphNodes.find((node) => node.id === Number(coffeeOriginSelect.value));
