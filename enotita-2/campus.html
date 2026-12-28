@@ -84,6 +84,29 @@
 			font-weight: 700;
 			cursor: pointer;
 		}
+		.fiber-controls {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
+			gap: 12px;
+			margin-bottom: 14px;
+			padding: 16px;
+			border: 1px solid #d9e1ec;
+			border-radius: 12px;
+			background: #fff;
+		}
+		.fiber-controls h2 { flex-basis: 100%; margin: 0; }
+		.fiber-controls button {
+			padding: 9px 12px;
+			border: 1px solid #9aabbe;
+			border-radius: 7px;
+			background: #fff;
+			color: inherit;
+			font: inherit;
+			font-weight: 700;
+			cursor: pointer;
+		}
+		.fiber-message { flex: 1 1 260px; min-height: 1.4em; }
 		select {
 			min-width: 105px;
 			padding: 8px 30px 8px 10px;
@@ -162,6 +185,12 @@
 			</div>
 		</section>
 
+		<section class="fiber-controls" aria-labelledby="fiber-heading">
+			<h2 id="fiber-heading">Οπτική ίνα</h2>
+			<button type="button" id="fiber-button">Οπτική ίνα</button>
+			<output id="fiber-message" class="fiber-message" aria-live="polite"></output>
+		</section>
+
 		<div class="map-frame">
 			<div id="map" role="img" aria-label="Χάρτης δρόμων, κτηρίων και επιλεγμένης διαδρομής"></div>
 		</div>
@@ -182,6 +211,15 @@
 					<table>
 						<thead><tr><th>Υποψήφιο δεύτερο κυλικείο</th><th>Μέσος όρος</th><th>Χειρότερη</th><th>Από ποιον κόμβο</th></tr></thead>
 						<tbody id="second-canteen-table"></tbody>
+					</table>
+				</div>
+			</section>
+			<section aria-labelledby="fiber-table-heading" style="grid-column:1/-1;">
+				<h2 id="fiber-table-heading">Δρόμοι για την ίνα</h2>
+				<div class="table-wrap">
+					<table>
+						<thead><tr><th>Σειρά</th><th>Κωδικός</th><th>Άκρα</th><th>Μήκος (μ.)</th><th>Απόφαση</th><th>Σύνολο κρατημένων (μ.)</th></tr></thead>
+						<tbody id="fiber-table"></tbody>
 					</table>
 				</div>
 			</section>
@@ -576,10 +614,17 @@
 				stroke: new ol.style.Stroke({ color: "#7c3aed", width: 10, lineCap: "round", lineJoin: "round" })
 			})
 		});
+		const fiberSource = new ol.source.Vector();
+		const fiberLayer = new ol.layer.Vector({
+			source: fiberSource,
+			style: new ol.style.Style({
+				stroke: new ol.style.Stroke({ color: "#168b45", width: 9, lineCap: "round", lineJoin: "round" })
+			})
+		});
 
 		const map = new ol.Map({
 			target: "map",
-			layers: [buildingLayer, twoWayLayer, oneWayLayer, nodeLayer, routeLayer, coffeeGreenLayer, coffeeOrangeLayer, coffeePurpleLayer],
+			layers: [buildingLayer, twoWayLayer, oneWayLayer, nodeLayer, routeLayer, coffeeGreenLayer, coffeeOrangeLayer, coffeePurpleLayer, fiberLayer],
 			view: campusView
 		});
 		campusView.fit(extent, { padding: [32, 32, 32, 32] });
@@ -845,6 +890,66 @@
 			canteenGreenNode = null;
 			canteenPurpleNode = null;
 			nodeLayer.changed();
+		});
+
+		document.querySelector("#fiber-button").addEventListener("click", () => {
+			const fiberTable = document.querySelector("#fiber-table");
+			const fiberMessage = document.querySelector("#fiber-message");
+			const sortedEdges = [...graphEdges].sort((first, second) =>
+				first.length - second.length ||
+				first.kodikos.localeCompare(second.kodikos, "el", { numeric: true })
+			);
+
+			const parent = new Map();
+			for (const node of graphNodes) parent.set(node.id, node.id);
+
+			function find(nodeId) {
+				if (parent.get(nodeId) !== nodeId) {
+					parent.set(nodeId, find(parent.get(nodeId)));
+				}
+				return parent.get(nodeId);
+			}
+
+			function unite(firstId, secondId) {
+				const firstRoot = find(firstId);
+				const secondRoot = find(secondId);
+				if (firstRoot !== secondRoot) parent.set(secondRoot, firstRoot);
+			}
+
+			fiberSource.clear();
+			fiberTable.innerHTML = "";
+			let keptCount = 0;
+			let keptLength = 0;
+
+			sortedEdges.forEach((edge, index) => {
+				const firstRoot = find(edge.start.id);
+				const secondRoot = find(edge.end.id);
+				const kept = firstRoot !== secondRoot;
+				let decision;
+
+				if (kept) {
+					unite(edge.start.id, edge.end.id);
+					keptCount += 1;
+					keptLength += edge.length;
+					decision = "κρατήθηκε";
+					fiberSource.addFeature(new ol.Feature({
+						geometry: new ol.geom.LineString(edge.simeia)
+					}));
+				} else {
+					decision = "απορρίφθηκε, κλείνει κύκλο";
+				}
+
+				const row = document.createElement("tr");
+				addCell(row, String(index + 1));
+				addCell(row, edge.kodikos);
+				addCell(row, `${edge.start.letter} — ${edge.end.letter}`);
+				addCell(row, numberFormat.format(edge.length));
+				addCell(row, decision);
+				addCell(row, numberFormat.format(keptLength));
+				fiberTable.append(row);
+			});
+
+			fiberMessage.textContent = `${keptCount} δρόμοι κρατήθηκαν · ${formatLength(keptLength)} · από ${sortedEdges.length} συνολικά`;
 		});
 
 		function tourLength(order) {
