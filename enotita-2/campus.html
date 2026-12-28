@@ -126,6 +126,7 @@
 			<div class="coffee-buttons">
 				<button type="button" id="all-orders-button">Όλες οι σειρές</button>
 				<button type="button" id="nearest-button">Πλησιέστερος γείτονας</button>
+				<button type="button" id="two-opt-button">Διόρθωση (2-opt)</button>
 			</div>
 			<output id="coffee-message" class="coffee-message" aria-live="polite"></output>
 		</section>
@@ -149,6 +150,15 @@
 				<h2 id="distances-heading">Πίνακας αποστάσεων (μ.)</h2>
 				<div class="table-wrap">
 					<table id="distance-table"></table>
+				</div>
+			</section>
+			<section aria-labelledby="two-opt-heading" style="grid-column:1/-1;">
+				<h2 id="two-opt-heading">Βήματα της διόρθωσης</h2>
+				<div class="table-wrap">
+					<table>
+						<thead><tr><th>Βήμα</th><th>Δοκιμές</th><th>Δύο κομμάτια</th><th>Κέρδος (μ.)</th><th>Νέος γύρος</th><th>Μήκος (μ.)</th></tr></thead>
+						<tbody id="two-opt-table"></tbody>
+					</table>
 				</div>
 			</section>
 		</div>
@@ -469,10 +479,17 @@
 				stroke: new ol.style.Stroke({ color: "#f97316", width: 5, lineDash: [12, 9], lineCap: "round", lineJoin: "round" })
 			})
 		});
+		const coffeePurpleSource = new ol.source.Vector();
+		const coffeePurpleLayer = new ol.layer.Vector({
+			source: coffeePurpleSource,
+			style: new ol.style.Style({
+				stroke: new ol.style.Stroke({ color: "#7c3aed", width: 10, lineCap: "round", lineJoin: "round" })
+			})
+		});
 
 		const map = new ol.Map({
 			target: "map",
-			layers: [buildingLayer, twoWayLayer, oneWayLayer, nodeLayer, routeLayer, coffeeGreenLayer, coffeeOrangeLayer],
+			layers: [buildingLayer, twoWayLayer, oneWayLayer, nodeLayer, routeLayer, coffeeGreenLayer, coffeeOrangeLayer, coffeePurpleLayer],
 			view: campusView
 		});
 		campusView.fit(extent, { padding: [32, 32, 32, 32] });
@@ -507,9 +524,11 @@
 		const toursTable = document.querySelector("#tours-table");
 		const distanceTable = document.querySelector("#distance-table");
 		const coffeeComparison = document.querySelector("#coffee-comparison");
+		const twoOptTable = document.querySelector("#two-opt-table");
 		let coffeeDijkstraTable = new Map();
 		let lastAllResult = null;
 		let lastNearestResult = null;
+		let lastTwoOptResult = null;
 
 		for (const node of graphNodes) {
 			const option = document.createElement("option");
@@ -567,9 +586,12 @@
 		function clearCoffeeRoutes() {
 			coffeeGreenSource.clear();
 			coffeeOrangeSource.clear();
+			coffeePurpleSource.clear();
 			lastAllResult = null;
 			lastNearestResult = null;
+			lastTwoOptResult = null;
 			toursTable.innerHTML = "";
+			twoOptTable.innerHTML = "";
 			coffeeComparison.textContent = "";
 		}
 
@@ -663,6 +685,9 @@
 		document.querySelector("#all-orders-button").addEventListener("click", () => {
 			const stops = getSelectedStops();
 			const possible = factorial(stops.length);
+			coffeePurpleSource.clear();
+			lastTwoOptResult = null;
+			twoOptTable.innerHTML = "";
 			if (stops.length > 10) {
 				const count = possible.toLocaleString("el-GR");
 				coffeeMessage.textContent = `Θα ήταν ${count} σειρές. Είναι πάρα πολλές για να τις δοκιμάσουμε όλες.`;
@@ -702,6 +727,9 @@
 			const origin = graphNodes.find((node) => node.id === Number(coffeeOriginSelect.value));
 			const stops = getSelectedStops();
 			coffeeOrangeSource.clear();
+			coffeePurpleSource.clear();
+			lastTwoOptResult = null;
+			twoOptTable.innerHTML = "";
 			const started = performance.now();
 			const remaining = [...stops];
 			const order = [];
@@ -739,6 +767,130 @@
 			renderTourTable();
 		});
 
+		function runNearestTour() {
+			const origin = graphNodes.find((node) => node.id === Number(coffeeOriginSelect.value));
+			const stops = getSelectedStops();
+			const started = performance.now();
+			const remaining = [...stops];
+			const order = [];
+			let current = origin;
+			let length = 0;
+
+			while (remaining.length > 0) {
+				let nearest = null;
+				let nearestLength = Infinity;
+				let nearestIndex = -1;
+				for (let index = 0; index < remaining.length; index += 1) {
+					const leg = reconstructLeg(current, remaining[index]);
+					if (leg && leg.length < nearestLength) {
+						nearest = remaining[index];
+						nearestLength = leg.length;
+						nearestIndex = index;
+					}
+				}
+				if (nearest === null) {
+					length = Infinity;
+					break;
+				}
+				order.push(nearest);
+				length += nearestLength;
+				current = nearest;
+				remaining.splice(nearestIndex, 1);
+			}
+
+			if (length !== Infinity) {
+				const returnLeg = reconstructLeg(current, origin);
+				if (!returnLeg) length = Infinity;
+				else length += returnLeg.length;
+			}
+
+			const elapsed = performance.now() - started;
+			lastNearestResult = { order, length, elapsed };
+			drawTour(order, coffeeOrangeSource);
+			return lastNearestResult;
+		}
+
+		function formatTwoOptPieces(order, firstIndex, secondIndex) {
+			const origin = graphNodes.find((node) => node.id === Number(coffeeOriginSelect.value));
+			const fullRoute = [origin, ...order, origin];
+			const firstFrom = fullRoute[firstIndex];
+			const firstTo = fullRoute[firstIndex + 1];
+			const secondFrom = fullRoute[secondIndex];
+			const secondTo = fullRoute[secondIndex + 1];
+			return `${firstFrom.letter} → ${firstTo.letter} · ${secondFrom.letter} → ${secondTo.letter}`;
+		}
+
+		document.querySelector("#two-opt-button").addEventListener("click", () => {
+			const origin = graphNodes.find((node) => node.id === Number(coffeeOriginSelect.value));
+			if (!lastNearestResult) runNearestTour();
+
+			const started = performance.now();
+			let currentOrder = [...lastNearestResult.order];
+			let currentLength = tourLength(currentOrder);
+			const initialLength = currentLength;
+			let totalTrials = 0;
+			let stepNumber = 0;
+			twoOptTable.innerHTML = "";
+
+			while (currentLength !== Infinity) {
+				let bestOrder = null;
+				let bestLength = currentLength;
+				let bestPieces = null;
+				let roundTrials = 0;
+
+				for (let firstIndex = 0; firstIndex < currentOrder.length - 2; firstIndex += 1) {
+					for (let secondIndex = firstIndex + 2; secondIndex < currentOrder.length; secondIndex += 1) {
+						const candidate = [...currentOrder];
+						const reversed = candidate.splice(firstIndex, secondIndex - firstIndex + 1).reverse();
+						candidate.splice(firstIndex, 0, ...reversed);
+						const candidateLength = tourLength(candidate);
+						roundTrials += 1;
+						totalTrials += 1;
+
+						if (candidateLength < bestLength) {
+							bestLength = candidateLength;
+							bestOrder = candidate;
+							bestPieces = formatTwoOptPieces(currentOrder, firstIndex, secondIndex);
+						}
+					}
+				}
+
+				stepNumber += 1;
+				const row = document.createElement("tr");
+				addCell(row, String(stepNumber));
+				addCell(row, String(roundTrials));
+
+				if (bestOrder) {
+					const gain = currentLength - bestLength;
+					addCell(row, bestPieces);
+					addCell(row, numberFormat.format(gain));
+					addCell(row, formatTourOrder(bestOrder));
+					addCell(row, numberFormat.format(bestLength));
+					currentOrder = bestOrder;
+					currentLength = bestLength;
+				} else {
+					addCell(row, "καμία αλλαγή δεν κερδίζει, τέλος");
+					addCell(row, "0,0");
+					addCell(row, formatTourOrder(currentOrder));
+					addCell(row, numberFormat.format(currentLength));
+				}
+				twoOptTable.append(row);
+				if (!bestOrder) break;
+			}
+
+			const elapsed = performance.now() - started;
+			lastTwoOptResult = {
+				order: currentOrder,
+				length: currentLength,
+				trials: totalTrials,
+				elapsed
+			};
+			drawTour(currentOrder, coffeePurpleSource);
+			renderTourTable();
+			const gain = initialLength - currentLength;
+			coffeeMessage.textContent = `Από ${numberFormat.format(initialLength)} σε ${numberFormat.format(currentLength)} μέτρα · κέρδος ${numberFormat.format(gain)} μέτρα · δοκιμές ${totalTrials}`;
+		});
+
 		function renderNearestRow(result) {
 			addTourRow("Πλησιέστερος γείτονας", result.order, result.length, null, result.elapsed);
 		}
@@ -747,6 +899,7 @@
 			toursTable.innerHTML = "";
 			if (lastAllResult) addTourRow("Όλες οι σειρές", lastAllResult.order, lastAllResult.length, lastAllResult.trials, lastAllResult.elapsed);
 			if (lastNearestResult) renderNearestRow(lastNearestResult);
+			if (lastTwoOptResult) addTourRow("Διόρθωση (2-opt)", lastTwoOptResult.order, lastTwoOptResult.length, lastTwoOptResult.trials, lastTwoOptResult.elapsed);
 			if (lastAllResult && lastNearestResult && lastAllResult.length !== Infinity && lastNearestResult.length !== Infinity) {
 				const difference = lastNearestResult.length - lastAllResult.length;
 				const percent = lastAllResult.length === 0 ? 0 : difference / lastAllResult.length * 100;
