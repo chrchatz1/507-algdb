@@ -107,6 +107,42 @@
 			cursor: pointer;
 		}
 		.fiber-message { flex: 1 1 260px; min-height: 1.4em; }
+		.cluster-controls {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
+			gap: 12px 16px;
+			margin-bottom: 14px;
+			padding: 16px;
+			border: 1px solid #d9e1ec;
+			border-radius: 12px;
+			background: #fff;
+		}
+		.cluster-controls h2 { flex-basis: 100%; margin: 0; }
+		.cluster-controls label { display: grid; gap: 5px; font-weight: 650; }
+		.cluster-controls input[type="number"] {
+			width: 100px;
+			padding: 8px 10px;
+			border: 1px solid #aebccd;
+			border-radius: 7px;
+			background: #fff;
+			color: inherit;
+			font: inherit;
+		}
+		.cluster-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+		.cluster-buttons button {
+			padding: 9px 12px;
+			border: 1px solid #9aabbe;
+			border-radius: 7px;
+			background: #fff;
+			color: inherit;
+			font: inherit;
+			font-weight: 700;
+			cursor: pointer;
+		}
+		.cluster-centers { display: flex; flex-wrap: wrap; gap: 8px 12px; }
+		.cluster-centers label { display: inline-flex; align-items: center; gap: 5px; }
+		.cluster-message { flex: 1 1 260px; min-height: 1.4em; }
 		select {
 			min-width: 105px;
 			padding: 8px 30px 8px 10px;
@@ -191,6 +227,28 @@
 			<output id="fiber-message" class="fiber-message" aria-live="polite"></output>
 		</section>
 
+		<section class="cluster-controls" aria-labelledby="cluster-heading">
+			<h2 id="cluster-heading">Δύο διανομείς</h2>
+			<label for="cluster-k">Πόσες ζώνες
+				<input id="cluster-k" type="number" min="1" max="12" value="2">
+			</label>
+			<fieldset style="border:0; margin:0; padding:0;">
+				<legend style="font-weight:700;">Αρχικά κέντρα</legend>
+				<div id="cluster-centers" class="cluster-centers"></div>
+			</fieldset>
+			<label for="split-threshold">Όριο σπασίματος (m)
+				<input id="split-threshold" type="number" min="0" value="120">
+			</label>
+			<label for="merge-threshold">Όριο ένωσης (m)
+				<input id="merge-threshold" type="number" min="0" value="100">
+			</label>
+			<div class="cluster-buttons">
+				<button type="button" id="cluster-button">Δύο διανομείς</button>
+				<button type="button" id="isodata-button">ISODATA</button>
+			</div>
+			<output id="cluster-message" class="cluster-message" aria-live="polite"></output>
+		</section>
+
 		<div class="map-frame">
 			<div id="map" role="img" aria-label="Χάρτης δρόμων, κτηρίων και επιλεγμένης διαδρομής"></div>
 		</div>
@@ -220,6 +278,24 @@
 					<table>
 						<thead><tr><th>Σειρά</th><th>Κωδικός</th><th>Άκρα</th><th>Μήκος (μ.)</th><th>Απόφαση</th><th>Σύνολο κρατημένων (μ.)</th></tr></thead>
 						<tbody id="fiber-table"></tbody>
+					</table>
+				</div>
+			</section>
+			<section aria-labelledby="cluster-table-heading" style="grid-column:1/-1;">
+				<h2 id="cluster-table-heading">Επαναλήψεις</h2>
+				<div class="table-wrap">
+					<table>
+						<thead><tr><th>Επανάληψη</th><th>Κόμβοι κάθε ζώνης</th><th>Κέντρα κάθε ζώνης (Χ, Υ)</th></tr></thead>
+						<tbody id="cluster-table"></tbody>
+					</table>
+				</div>
+			</section>
+			<section aria-labelledby="isodata-table-heading" style="grid-column:1/-1;">
+				<h2 id="isodata-table-heading">Γύροι ISODATA</h2>
+				<div class="table-wrap">
+					<table>
+						<thead><tr><th>Γύρος</th><th>k</th><th>Ζώνες</th><th>σ κάθε ζώνης</th><th>Τι έγινε</th></tr></thead>
+						<tbody id="isodata-table"></tbody>
 					</table>
 				</div>
 			</section>
@@ -542,7 +618,13 @@
 				let radius = isOrigin ? 15 : 12;
 				let lineWidth = isOrigin || isStop ? 3 : 2;
 
-				if (canteenMode === "single") {
+				if (clusterAssignments.has(node.id)) {
+					const zoneIndex = clusterAssignments.get(node.id);
+					fillColor = clusterColors[zoneIndex % clusterColors.length];
+					strokeColor = "#172033";
+					radius = 13;
+					lineWidth = 2;
+				} else if (canteenMode === "single") {
 					if (node === canteenCurrentNode) {
 						fillColor = "#f97316";
 						strokeColor = "#9a3412";
@@ -621,10 +703,27 @@
 				stroke: new ol.style.Stroke({ color: "#168b45", width: 9, lineCap: "round", lineJoin: "round" })
 			})
 		});
+		let clusterAssignments = new Map();
+		let clusterCenters = [];
+		const clusterColors = ["#e11d48", "#2563eb", "#16a34a", "#9333ea", "#ea580c", "#0891b2", "#ca8a04", "#db2777", "#4f46e5", "#059669", "#7c3aed", "#dc2626"];
+		const clusterCrossSource = new ol.source.Vector();
+		const clusterCrossLayer = new ol.layer.Vector({
+			source: clusterCrossSource,
+			style: (feature) => new ol.style.Style({
+				image: new ol.style.RegularShape({
+					points: 4,
+					radius: 13,
+					radius2: 13,
+					rotation: Math.PI / 4,
+					fill: new ol.style.Fill({ color: feature.get("color") }),
+					stroke: new ol.style.Stroke({ color: "#172033", width: 2 })
+				})
+			})
+		});
 
 		const map = new ol.Map({
 			target: "map",
-			layers: [buildingLayer, twoWayLayer, oneWayLayer, nodeLayer, routeLayer, coffeeGreenLayer, coffeeOrangeLayer, coffeePurpleLayer, fiberLayer],
+			layers: [buildingLayer, twoWayLayer, oneWayLayer, nodeLayer, routeLayer, coffeeGreenLayer, coffeeOrangeLayer, coffeePurpleLayer, fiberLayer, clusterCrossLayer],
 			view: campusView
 		});
 		campusView.fit(extent, { padding: [32, 32, 32, 32] });
@@ -690,6 +789,23 @@
 			if (checkbox) checkbox.checked = true;
 		}
 
+		const clusterCentersContainer = document.querySelector("#cluster-centers");
+		for (const node of graphNodes) {
+			const label = document.createElement("label");
+			const checkbox = document.createElement("input");
+			checkbox.type = "checkbox";
+			checkbox.value = String(node.id);
+			label.append(checkbox, document.createTextNode(node.letter));
+			clusterCentersContainer.append(label);
+		}
+		for (const letter of ["Μ", "Λ"]) {
+			const checkbox = [...clusterCentersContainer.querySelectorAll("input")].find((input) => {
+				const node = graphNodes.find((item) => item.id === Number(input.value));
+				return node.letter === letter;
+			});
+			if (checkbox) checkbox.checked = true;
+		}
+
 		function factorial(number) {
 			let result = 1n;
 			for (let index = 2n; index <= BigInt(number); index += 1n) result *= index;
@@ -732,6 +848,9 @@
 
 		function rebuildDistanceTable() {
 			clearCoffeeRoutes();
+			clusterAssignments.clear();
+			clusterCrossSource.clear();
+			nodeLayer.changed();
 			const origin = graphNodes.find((node) => node.id === Number(coffeeOriginSelect.value));
 			const stops = getSelectedStops();
 			coffeeOriginNode = origin;
@@ -789,6 +908,8 @@
 		}
 
 		document.querySelector("#canteen-button").addEventListener("click", () => {
+			clusterAssignments.clear();
+			clusterCrossSource.clear();
 			const distanceTableByNode = buildCanteenDistanceTable();
 			const candidateRows = [];
 
@@ -837,6 +958,8 @@
 		});
 
 		document.querySelector("#second-canteen-button").addEventListener("click", () => {
+			clusterAssignments.clear();
+			clusterCrossSource.clear();
 			const distanceTableByNode = buildCanteenDistanceTable();
 			const firstNode = graphNodes.find((node) => node.letter === "Μ");
 			if (!firstNode) return;
@@ -893,6 +1016,9 @@
 		});
 
 		document.querySelector("#fiber-button").addEventListener("click", () => {
+			clusterAssignments.clear();
+			clusterCrossSource.clear();
+			nodeLayer.changed();
 			const fiberTable = document.querySelector("#fiber-table");
 			const fiberMessage = document.querySelector("#fiber-message");
 			const sortedEdges = [...graphEdges].sort((first, second) =>
@@ -950,6 +1076,256 @@
 			});
 
 			fiberMessage.textContent = `${keptCount} δρόμοι κρατήθηκαν · ${formatLength(keptLength)} · από ${sortedEdges.length} συνολικά`;
+		});
+
+		function euclideanDistance(first, second) {
+			return Math.hypot(first.x - second.x, first.y - second.y);
+		}
+
+		function getClusterSelection() {
+			const k = Number(document.querySelector("#cluster-k").value);
+			const selectedNodes = [...clusterCentersContainer.querySelectorAll("input:checked")]
+				.map((input) => graphNodes.find((node) => node.id === Number(input.value)))
+				.filter(Boolean);
+			return { k, selectedNodes };
+	}
+
+		function validateClusterSelection() {
+			const { k, selectedNodes } = getClusterSelection();
+			if (!Number.isInteger(k) || k < 1 || k > graphNodes.length) {
+				document.querySelector("#cluster-message").textContent = `Το k πρέπει να είναι ακέραιος από 1 έως ${graphNodes.length}.`;
+				return null;
+			}
+			if (selectedNodes.length !== k) {
+				document.querySelector("#cluster-message").textContent =
+					`Απαιτούνται ${k} αρχικά κέντρα, επιλέχθηκαν ${selectedNodes.length}.`;
+				return null;
+			}
+			return { k, selectedNodes };
+		}
+
+		function assignKMeans(nodes, initialCenters) {
+			let centers = initialCenters.map((center) => ({ x: center.x, y: center.y }));
+			let previousAssignments = null;
+			const repetitions = [];
+			let iterations = 0;
+
+			while (iterations < 100) {
+				iterations += 1;
+				const assignments = new Map();
+				for (const node of nodes) {
+					let bestIndex = 0;
+					let bestDistance = Infinity;
+					for (let index = 0; index < centers.length; index += 1) {
+						const distance = Math.hypot(node.x - centers[index].x, node.y - centers[index].y);
+						if (distance < bestDistance) {
+							bestDistance = distance;
+							bestIndex = index;
+						}
+					}
+					assignments.set(node.id, bestIndex);
+				}
+
+				const zones = centers.map(() => []);
+				for (const node of nodes) zones[assignments.get(node.id)].push(node);
+				centers = zones.map((zone, index) => {
+					if (zone.length === 0) return { ...centers[index] };
+					return {
+						x: zone.reduce((sum, node) => sum + node.x, 0) / zone.length,
+						y: zone.reduce((sum, node) => sum + node.y, 0) / zone.length
+					};
+				});
+
+				repetitions.push({
+					zones: zones.map((zone) => [...zone]),
+					centers: centers.map((center) => ({ ...center }))
+				});
+
+				let changed = previousAssignments === null;
+				if (previousAssignments) {
+					changed = false;
+					for (const node of nodes) {
+						if (previousAssignments.get(node.id) !== assignments.get(node.id)) {
+							changed = true;
+							break;
+						}
+					}
+				}
+				previousAssignments = new Map(assignments);
+				if (!changed) break;
+			}
+
+			return {
+				assignments: previousAssignments,
+				centers,
+				repetitions,
+				iterations
+			};
+		}
+
+		function drawClusterResult(assignments, centers) {
+			clusterAssignments = new Map(assignments);
+			clusterCenters = centers.map((center) => ({ ...center }));
+			clusterCrossSource.clear();
+			for (let index = 0; index < centers.length; index += 1) {
+				const center = centers[index];
+				clusterCrossSource.addFeature(new ol.Feature({
+					geometry: new ol.geom.Point([center.x, center.y]),
+					color: clusterColors[index % clusterColors.length]
+				}));
+			}
+			nodeLayer.changed();
+		}
+
+		function formatZoneDescription(zones) {
+			return zones.map((zone, index) => `Ζ${index + 1}: ${zone.map((node) => node.letter).join(", ") || "—"}`).join(" · ");
+		}
+
+		function formatCenterDescription(centers) {
+			return centers.map((center, index) =>
+				`Ζ${index + 1}: (${numberFormat.format(center.x)}, ${numberFormat.format(center.y)})`
+			).join(" · ");
+		}
+
+		document.querySelector("#cluster-button").addEventListener("click", () => {
+			const validated = validateClusterSelection();
+			if (!validated) return;
+			const result = assignKMeans(graphNodes, validated.selectedNodes);
+			const clusterTable = document.querySelector("#cluster-table");
+			clusterTable.innerHTML = "";
+
+			result.repetitions.forEach((repetition, index) => {
+				const row = document.createElement("tr");
+				addCell(row, String(index + 1));
+				addCell(row, formatZoneDescription(repetition.zones));
+				addCell(row, formatCenterDescription(repetition.centers));
+				clusterTable.append(row);
+			});
+			document.querySelector("#isodata-table").innerHTML = "";
+			drawClusterResult(result.assignments, result.centers);
+			document.querySelector("#cluster-message").textContent =
+				`${result.iterations} επαναλήψεις · ${formatZoneDescription(result.repetitions[result.repetitions.length - 1].zones)}`;
+		});
+
+		function zoneStats(zones, centers) {
+			return zones.map((zone, index) => {
+				const center = centers[index];
+				if (zone.length === 0) return { sx: 0, sy: 0, count: 0 };
+				const varianceX = zone.reduce((sum, node) => sum + (node.x - center.x) ** 2, 0) / zone.length;
+				const varianceY = zone.reduce((sum, node) => sum + (node.y - center.y) ** 2, 0) / zone.length;
+				return { sx: Math.sqrt(varianceX), sy: Math.sqrt(varianceY), count: zone.length };
+			});
+		}
+
+		document.querySelector("#isodata-button").addEventListener("click", () => {
+			const validated = validateClusterSelection();
+			if (!validated) return;
+
+			const splitThreshold = Number(document.querySelector("#split-threshold").value);
+			const mergeThreshold = Number(document.querySelector("#merge-threshold").value);
+			if (!Number.isFinite(splitThreshold) || splitThreshold < 0 ||
+				!Number.isFinite(mergeThreshold) || mergeThreshold < 0) {
+				document.querySelector("#cluster-message").textContent = "Τα όρια πρέπει να είναι μη αρνητικοί αριθμοί.";
+				return;
+			}
+
+			let centers = validated.selectedNodes.map((node) => ({ x: node.x, y: node.y }));
+			const isodataTable = document.querySelector("#isodata-table");
+			isodataTable.innerHTML = "";
+			document.querySelector("#cluster-table").innerHTML = "";
+			let finalAssignments = null;
+			let finalZones = [];
+
+			for (let round = 1; round <= 50; round += 1) {
+				const kmeans = assignKMeans(graphNodes, centers);
+				finalAssignments = kmeans.assignments;
+				finalZones = kmeans.repetitions[kmeans.repetitions.length - 1].zones;
+				centers = kmeans.centers;
+				const kBeforeAction = centers.length;
+
+				const stats = zoneStats(finalZones, centers);
+				const zoneDescriptions = formatZoneDescription(finalZones);
+				const sigmaDescriptions = stats.map((stat, index) =>
+					`Ζ${index + 1}: σΧ ${numberFormat.format(stat.sx)}, σΥ ${numberFormat.format(stat.sy)}`
+				).join(" · ");
+				let action = "τέλος";
+
+				let discardIndex = finalZones.findIndex((zone) => zone.length < 2);
+				if (discardIndex !== -1) {
+					const discardedNodes = finalZones[discardIndex].map((node) => node.letter).join(", ") || "—";
+					finalZones = finalZones.filter((_, index) => index !== discardIndex);
+					centers = centers.filter((_, index) => index !== discardIndex);
+					action = `πετάω Ζ${discardIndex + 1} (${discardedNodes})`;
+				} else {
+					let splitIndex = -1;
+					let largestSigma = -1;
+					let splitAxis = "x";
+					for (let index = 0; index < stats.length; index += 1) {
+						const sigma = Math.max(stats[index].sx, stats[index].sy);
+						if (sigma > largestSigma) {
+							largestSigma = sigma;
+							splitIndex = index;
+							splitAxis = stats[index].sx >= stats[index].sy ? "x" : "y";
+						}
+					}
+
+					if (splitIndex !== -1 && largestSigma > splitThreshold) {
+						const center = centers[splitIndex];
+						const sigma = splitAxis === "x" ? stats[splitIndex].sx : stats[splitIndex].sy;
+						const first = splitAxis === "x"
+							? { x: center.x - sigma, y: center.y }
+							: { x: center.x, y: center.y - sigma };
+						const second = splitAxis === "x"
+							? { x: center.x + sigma, y: center.y }
+							: { x: center.x, y: center.y + sigma };
+						centers = [...centers.slice(0, splitIndex), first, second, ...centers.slice(splitIndex + 1)];
+						action = `σπάω Ζ${splitIndex + 1} στον άξονα ${splitAxis.toUpperCase()}, σ ${numberFormat.format(sigma)} μ.`;
+					} else {
+						let closest = null;
+						let closestDistance = Infinity;
+						for (let firstIndex = 0; firstIndex < centers.length; firstIndex += 1) {
+							for (let secondIndex = firstIndex + 1; secondIndex < centers.length; secondIndex += 1) {
+								const distance = euclideanDistance(centers[firstIndex], centers[secondIndex]);
+								if (distance < closestDistance) {
+									closestDistance = distance;
+									closest = [firstIndex, secondIndex];
+								}
+							}
+						}
+						if (closest && closestDistance < mergeThreshold) {
+							const [firstIndex, secondIndex] = closest;
+							const firstCount = finalZones[firstIndex].length;
+							const secondCount = finalZones[secondIndex].length;
+							const totalCount = firstCount + secondCount;
+							const merged = {
+								x: (centers[firstIndex].x * firstCount + centers[secondIndex].x * secondCount) / totalCount,
+								y: (centers[firstIndex].y * firstCount + centers[secondIndex].y * secondCount) / totalCount
+							};
+							centers = centers.filter((_, index) => index !== firstIndex && index !== secondIndex);
+							centers.push(merged);
+							action = `ενώνω Ζ${firstIndex + 1} και Ζ${secondIndex + 1}, απόσταση ${numberFormat.format(closestDistance)} μ.`;
+						}
+					}
+				}
+
+				const row = document.createElement("tr");
+				addCell(row, String(round));
+				addCell(row, String(kBeforeAction));
+				addCell(row, zoneDescriptions);
+				addCell(row, sigmaDescriptions);
+				addCell(row, action);
+				isodataTable.append(row);
+
+				if (action === "τέλος") break;
+			}
+
+			const finalResult = assignKMeans(graphNodes, centers);
+			finalAssignments = finalResult.assignments;
+			centers = finalResult.centers;
+			finalZones = finalResult.repetitions[finalResult.repetitions.length - 1].zones;
+			drawClusterResult(finalAssignments, centers);
+			document.querySelector("#cluster-message").textContent =
+				`${centers.length} ζώνες κατέληξαν · ${formatZoneDescription(finalZones)}`;
 		});
 
 		function tourLength(order) {
